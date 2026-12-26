@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Painel Telemetria Kings — ETS2</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: #17181C;
+    color: #EDEEF2;
+    font-family: "Segoe UI", "Segoe UI Variable", Arial, sans-serif;
+    padding: 14px 16px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px;
+    padding: 2px 4px 12px 4px;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-size: 22px; letter-spacing: 2px; color: #B9BBC4; }
+  .logo b { color: #F2C230; }
+  .logo svg { display: block; }
+  .pill {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; font-weight: 700; letter-spacing: 1.5px;
+    padding: 6px 14px; border-radius: 999px;
+    background: #202127; border: 1px solid #2C2D36; color: #9A9CA6;
+  }
+  .pill .dot { width: 10px; height: 10px; border-radius: 50%; background: #55565E; }
+  .pill.ok { color: #3DDC84; }
+  .pill.ok .dot { background: #3DDC84; box-shadow: 0 0 8px #3DDC84; }
+  .pill.pausa { color: #F2C230; }
+  .pill.pausa .dot { background: #F2C230; box-shadow: 0 0 8px #F2C230; }
+
+  .grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 12px; }
+  .card {
+    background: #1F2026;
+    border: 1px solid #2C2D36;
+    border-radius: 14px;
+    padding: 14px 18px;
+    min-width: 0;
+  }
+  .card h2 {
+    font-size: 13px; font-weight: 700; letter-spacing: 2.5px;
+    color: #F2C230; text-transform: uppercase; margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .vel  { grid-column: span 5; }
+  .nota { grid-column: span 7; }
+  .prog { grid-column: span 12; }
+  .dano { grid-column: span 7; }
+  .comb { grid-column: span 5; }
+
+  /* ---------- velocimetro ---------- */
+  .gauge { position: relative; width: 100%; max-width: 300px; margin: 0 auto; }
+  .gauge svg { width: 100%; height: auto; display: block; }
+  .gauge .num {
+    position: absolute; left: 0; right: 0; bottom: 2px; text-align: center;
+  }
+  .gauge .num .v { font-size: 76px; font-weight: 800; line-height: 0.95; color: #FFFFFF; }
+  .gauge .num .u { font-size: 16px; color: #9A9CA6; letter-spacing: 2px; }
+  .velrow { display: flex; gap: 14px; margin-top: 10px; }
+  .velbox { flex: 1; background: #26272F; border-radius: 10px; padding: 8px 12px; min-width: 0; }
+  .velbox .lbl { font-size: 11px; letter-spacing: 2px; color: #9A9CA6; text-transform: uppercase; }
+  .velbox .val { font-size: 30px; font-weight: 800; color: #FFF; line-height: 1.1; }
+  .velbox .val small { font-size: 14px; color: #9A9CA6; font-weight: 600; }
+  .bar { height: 10px; background: #17181C; border-radius: 6px; overflow: hidden; margin-top: 6px; }
+  .bar > div { height: 100%; border-radius: 6px; transition: width .3s ease; }
+
+  /* ---------- nota do frete (documento de papel) ---------- */
+  .nota {
+    background: #F6F1E3;
+    color: #2A2721;
+    border: 2px solid #F2C230;
+    position: relative;
+  }
+  .doc-head { text-align: center; border-bottom: 2px solid #2A2721; padding-bottom: 9px; margin-bottom: 11px; }
+  .doc-titulo { font-size: 20px; font-weight: 800; letter-spacing: 3px; color: #2A2721; }
+  .doc-empresa { font-size: 15px; font-weight: 700; letter-spacing: 5px; color: #8A6D1F; margin-top: 3px; }
+  .doc-sub { font-size: 11px; color: #7A7261; letter-spacing: 1px; margin-top: 2px; }
+  .selo {
+    display: inline-block; margin-top: 7px;
+    font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #17181C;
+    background: #F2C230; border-radius: 6px; padding: 3px 8px; text-transform: uppercase;
+  }
+  .doc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin-bottom: 11px; }
+  .doc-lbl { display: block; font-size: 10px; font-weight: 700; letter-spacing: 2px; color: #7A7261; text-transform: uppercase; }
+  .doc-val { font-size: 16px; font-weight: 700; color: #2A2721; }
+  .doc-val .peso { color: #8A6D1F; font-size: 14px; }
+  .doc-linhas { border-top: 1px dashed #B4A888; border-bottom: 1px dashed #B4A888; padding: 7px 0; }
+  .linha {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+    font-size: 16px; padding: 3px 0; color: #4A463C;
+  }
+  .linha .v {
+    font-family: Consolas, "Courier New", monospace;
+    font-weight: 700; color: #2A2721; font-size: 17px; white-space: nowrap;
+  }
+  .linha .v.neg { color: #C0392B; }
+  .doc-total {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: #EFE6CC; border: 1px solid #D8C98F; border-radius: 8px;
+    padding: 8px 14px; margin-top: 11px;
+  }
+  .lucro-lbl { font-size: 13px; font-weight: 700; letter-spacing: 2.5px; color: #7A7261; text-transform: uppercase; }
+  .lucro {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 40px; font-weight: 800; line-height: 1.05; white-space: nowrap;
+  }
+  .lucro.pos { color: #1E7D46; }
+  .lucro.neg { color: #C0392B; }
+  .rentab { font-size: 14px; color: #7A7261; margin-top: 8px; }
+  .rentab b { color: #2A2721; }
+  .semfrete { font-size: 18px; color: #7A7261; padding: 22px 0; text-align: center; }
+  .carimbo {
+    position: absolute; top: 118px; right: 16px;
+    transform: rotate(-12deg);
+    border: 3px solid #1E7D46; color: #1E7D46;
+    background: rgba(246, 241, 227, 0.65);
+    font-size: 20px; font-weight: 800; letter-spacing: 3px;
+    padding: 4px 14px; border-radius: 6px; opacity: 0.9;
+    pointer-events: none;
+  }
+  .carimbo.fim { border-color: #9C4A1F; color: #9C4A1F; }
+  #recibo-info { margin-top: 9px; font-size: 12px; color: #7A7261; text-align: center; letter-spacing: 0.5px; }
+
+  /* ---------- progresso ---------- */
+  .prog-top { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 6px; }
+  .prog-pct { font-size: 30px; font-weight: 800; color: #FFF; }
+  .prog .bar { height: 16px; margin: 6px 0 10px 0; }
+  .prog .bar > div { background: linear-gradient(90deg, #B98A14, #F2C230); }
+  .prog-info { display: flex; gap: 26px; flex-wrap: wrap; font-size: 16px; color: #C9CBD3; }
+  .prog-info b { color: #FFF; }
+  .badge-atraso {
+    display: none;
+    font-size: 14px; font-weight: 800; letter-spacing: 1.5px; color: #FFF;
+    background: #D32F2F; border-radius: 8px; padding: 5px 12px;
+    animation: pisca 1s steps(2, start) infinite;
+  }
+  .badge-atraso.on { display: inline-block; }
+  @keyframes pisca { 50% { background: #7A1010; } }
+  .vencido { color: #FF5252; font-weight: 700; }
+
+  /* ---------- dano ---------- */
+  .drow { display: flex; align-items: center; gap: 12px; padding: 4px 0; }
+  .drow .nome { width: 118px; font-size: 15px; color: #C9CBD3; flex-shrink: 0; }
+  .drow .bar { flex: 1; margin: 0; min-width: 30px; }
+  .drow .pct { width: 62px; text-align: right; font-weight: 700; font-size: 16px; color: #FFF; flex-shrink: 0; }
+  .drow .rep { width: 92px; text-align: right; font-size: 14px; color: #9A9CA6; flex-shrink: 0; }
+  .dano-total { margin-top: 8px; font-size: 15px; color: #FFB020; }
+  .dano-total b { color: #FFD54F; }
+
+  /* ---------- combustivel ---------- */
+  .comb .big { font-size: 44px; font-weight: 800; color: #FFF; line-height: 1; }
+  .comb .big small { font-size: 17px; color: #9A9CA6; font-weight: 600; }
+  .comb .bar > div { background: #4FA3E0; }
+  .comb .escala { font-size: 11px; color: #6E707B; text-align: right; margin-top: 3px; }
+  .comb .mini { display: flex; gap: 14px; margin-top: 10px; }
+  .comb .mini .velbox .val { font-size: 23px; }
+
+  /* ---------- espera ---------- */
+  #espera {
+    position: fixed; inset: 0; background: #17181C;
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    z-index: 10; padding: 20px; text-align: center;
+  }
+  #espera.on { display: flex; }
+  #espera .txt { font-size: 34px; font-weight: 800; letter-spacing: 1px; color: #EDEEF2; }
+  #espera .sub { font-size: 16px; color: #9A9CA6; }
+  #espera svg { animation: flutua 2.6s ease-in-out infinite; }
+  @keyframes flutua { 50% { transform: translateY(-8px); } }
+
+  /* ---------- telas medias: 2 colunas ---------- */
+  @media (max-width: 1080px) {
+    .vel  { grid-column: span 6; }
+    .nota { grid-column: span 6; }
+    .dano { grid-column: span 6; }
+    .comb { grid-column: span 6; }
+  }
+
+  /* ---------- telas pequenas: empilha ---------- */
+  @media (max-width: 900px) {
+    .vel  { grid-column: span 6; }
+    .comb { grid-column: span 6; }
+    .nota { grid-column: span 12; }
+    .dano { grid-column: span 12; }
+    .prog { grid-column: span 12; }
+  }
+
+  /* ---------- celular / janela estreita: 1 coluna compacta ---------- */
+  @media (max-width: 560px) {
+    body { padding: 10px; }
+    .grid { gap: 10px; }
+    .vel, .nota, .dano, .comb, .prog { grid-column: span 12; }
+    .card { padding: 12px 13px; border-radius: 12px; }
+    .logo { font-size: 16px; letter-spacing: 1px; }
+    .logo svg { width: 26px; height: auto; }
+    .pill { font-size: 11px; padding: 5px 10px; }
+    .gauge { max-width: 230px; }
+    .gauge .num .v { font-size: 52px; }
+    .gauge .num .u { font-size: 13px; }
+    .velrow { flex-wrap: wrap; gap: 8px; }
+    .velbox { padding: 7px 9px; }
+    .velbox .val { font-size: 23px !important; }
+    .velbox .val small { font-size: 12px; }
+    .doc-titulo { font-size: 16px; letter-spacing: 2px; }
+    .doc-empresa { font-size: 13px; letter-spacing: 3px; }
+    .doc-grid { grid-template-columns: 1fr; gap: 6px; }
+    .doc-val { font-size: 15px; }
+    .linha { font-size: 14px; }
+    .linha .v { font-size: 15px; }
+    .lucro { font-size: 30px; }
+    .rentab { font-size: 12.5px; }
+    .semfrete { font-size: 16px; padding: 16px 0; }
+    .carimbo { top: 96px; right: 10px; font-size: 15px; padding: 3px 10px; }
+    .prog-pct { font-size: 23px; }
+    .prog-info { gap: 12px; font-size: 14px; }
+    .badge-atraso { font-size: 12px; padding: 4px 9px; }
+    .drow { gap: 8px; }
+    .drow .nome { width: 84px; font-size: 13px; }
+    .drow .pct { width: 52px; font-size: 14px; }
+    .drow .rep { width: 72px; font-size: 12px; }
+    .dano-total { font-size: 13px; }
+    .comb .big { font-size: 33px; }
+    .comb .mini { flex-wrap: wrap; gap: 8px; }
+    .comb .mini .velbox { flex: 1 1 28%; }
+    .comb .mini .velbox .val { font-size: 19px !important; }
+    #espera .txt { font-size: 24px; }
+    #espera .sub { font-size: 14px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg width="34" height="24" viewBox="0 0 34 24"><path d="M2 20 L4 8 L11 14 L17 4 L23 14 L30 8 L32 20 Z" fill="#F2C230"/><rect x="2" y="20" width="30" height="3" rx="1.5" fill="#F2C230"/></svg>
+    <span>PAINEL TELEMETRIA <b>KINGS</b></span>
+  </div>
+  <div id="status" class="pill"><span class="dot"></span><span id="status-txt">AGUARDANDO</span></div>
+</header>
+
+<main class="grid">
+
+  <!-- VELOCIDADE -->
+  <section class="card vel">
+    <h2>Velocidade</h2>
+    <div class="gauge">
+      <svg viewBox="0 0 220 140">
+        <path d="M 18 125 A 92 92 0 0 1 202 125" fill="none" stroke="#2C2D36" stroke-width="15" stroke-linecap="round"/>
+        <path id="arco" d="M 18 125 A 92 92 0 0 1 202 125" fill="none" stroke="#F2C230" stroke-width="15" stroke-linecap="round"
+              stroke-dasharray="289" stroke-dashoffset="289"/>
+      </svg>
+      <div class="num"><span class="v" id="vel">0</span><br><span class="u">KM/H</span></div>
+    </div>
+    <div class="velrow">
+      <div class="velbox" style="flex:1.5">
+        <div class="lbl">RPM</div>
+        <div class="val"><span id="rpm">0</span></div>
+        <div class="bar"><div id="rpm-bar" style="width:0%; background:#3DDC84"></div></div>
+      </div>
+      <div class="velbox" style="text-align:center">
+        <div class="lbl">Marcha</div>
+        <div class="val" id="marcha" style="font-size:38px">N</div>
+      </div>
+      <div class="velbox" style="text-align:center">
+        <div class="lbl">Cruise</div>
+        <div class="val"><span id="cruise">—</span><small id="cruise-u"></small></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- NOTA DO FRETE / RECIBO (documento) -->
+  <section class="card nota" id="nota-card">
+    <div class="doc-head">
+      <div class="doc-titulo" id="doc-titulo">CONHECIMENTO DE FRETE</div>
+      <div class="doc-empresa">KINGS TRANSPORTES</div>
+      <div class="doc-sub">Transporte rodoviário de cargas</div>
+      <span class="selo" id="selo-busca" style="display:none">Indo buscar a carga</span>
+    </div>
+    <div id="nota-corpo">
+      <div class="doc-grid">
+        <div><span class="doc-lbl">Origem</span><span class="doc-val" id="origem">—</span></div>
+        <div><span class="doc-lbl">Destino</span><span class="doc-val" id="destino">—</span></div>
+        <div><span class="doc-lbl">Carga</span><span class="doc-val"><span id="carga">—</span> <span class="peso" id="peso"></span></span></div>
+        <div><span class="doc-lbl">Distância</span><span class="doc-val" id="doc-dist">—</span></div>
+      </div>
+      <div class="doc-linhas">
+        <div class="linha"><span>Frete bruto</span><span class="v" id="bruto">—</span></div>
+        <div class="linha"><span>Dano na carga (<span id="dano-pct">0%</span>)</span><span class="v neg" id="desconto">—</span></div>
+        <div class="linha"><span>Diesel (<span id="litros">0</span> L)</span><span class="v neg" id="diesel">—</span></div>
+        <div class="linha" id="linha-pedagio" style="display:none"><span>Pedágios (<span id="pedagio-qtd">0</span>)</span><span class="v neg" id="pedagio-total">—</span></div>
+      </div>
+      <div class="doc-total">
+        <span class="lucro-lbl">Lucro</span>
+        <span class="lucro pos" id="lucro">—</span>
+      </div>
+      <div class="rentab">Lucro/km <b id="lucro-km">—</b> &nbsp;•&nbsp; Lucro/hora (jogo) <b id="lucro-hora">—</b> &nbsp;•&nbsp; Tempo no frete <b id="tempo-frete">—</b></div>
+      <div id="recibo-info" style="display:none"></div>
+    </div>
+    <div class="semfrete" id="nota-vazia" style="display:none">Sem frete ativo no momento.<br>Aceite um frete que a nota aparece aqui.</div>
+    <div class="carimbo" id="carimbo" style="display:none">ENTREGUE</div>
+  </section>
+
+  <!-- PROGRESSO -->
+  <section class="card prog">
+    <div class="prog-top">
+      <h2 style="margin:0">Progresso do Frete</h2>
+      <span class="badge-atraso" id="badge-atraso">⚠ RISCO DE ATRASO</span>
+      <span class="prog-pct" id="prog-pct">—</span>
+    </div>
+    <div class="bar"><div id="prog-bar" style="width:0%"></div></div>
+    <div class="prog-info">
+      <span>Rodado: <b id="km-rodado">—</b></span>
+      <span>Faltam: <b id="km-restante">—</b></span>
+      <span>Prazo: <b id="prazo">—</b></span>
+      <span>Tempo de rota (GPS): <b id="tempo-rota">—</b></span>
+    </div>
+  </section>
+
+  <!-- DANO (sempre visivel com o jogo conectado) -->
+  <section class="card dano">
+    <h2>Dano do Caminhão</h2>
+    <div id="dano-lista"></div>
+    <div class="dano-total" id="dano-total"></div>
+    <div class="semfrete" id="dano-vazio" style="display:none">Sem dados de dano no momento.</div>
+  </section>
+
+  <!-- COMBUSTIVEL -->
+  <section class="card comb">
+    <h2>Combustível</h2>
+    <div class="big"><span id="fuel">0</span> <small>litros</small></div>
+    <div class="bar"><div id="fuel-bar" style="width:0%"></div></div>
+    <div class="escala">escala: tanque de 1.200 L</div>
+    <div class="mini">
+      <div class="velbox">
+        <div class="lbl">Consumo médio</div>
+        <div class="val"><span id="cons-medio">—</span><small> km/L</small></div>
+      </div>
+      <div class="velbox">
+        <div class="lbl">Consumo inst.</div>
+        <div class="val"><span id="cons-inst">—</span><small> km/L</small></div>
+      </div>
+      <div class="velbox">
+        <div class="lbl">Odômetro</div>
+        <div class="val"><span id="odo">—</span><small> km</small></div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<div id="espera">
+  <svg width="110" height="78" viewBox="0 0 34 24"><path d="M2 20 L4 8 L11 14 L17 4 L23 14 L30 8 L32 20 Z" fill="#F2C230"/><rect x="2" y="20" width="30" height="3" rx="1.5" fill="#F2C230"/></svg>
+  <div class="txt">Aguardando o ETS2…</div>
+  <div class="sub">Abre o jogo, entra no caminhão e deixa a telemetria rodando.</div>
+</div>
+
+<script>
+(function () {
+  var demoMatch = location.search.match(/[?&]demo=(\d)/);
+  var DEMO = demoMatch ? demoMatch[1] : null;
+  var ARCO = 289;        // comprimento do arco do velocimetro
+  var VEL_MAX = 130;     // km/h no fim do arco
+  var RPM_MAX = 2500;
+  var TANQUE_MAX = 1200; // litros (escala da barra de combustivel)
+
+  function $(id) { return document.getElementById(id); }
+  function euro(v) { return v == null ? '—' : '€ ' + Math.round(v).toLocaleString('pt-BR'); }
+  function euro2(v) { return v == null ? '—' : '€ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function num(v, dec) { return v == null ? '—' : v.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec }); }
+  function pctTxt(f) { return (f * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%'; }
+  function duracao(min) {
+    if (min == null) return '—';
+    var t = Math.max(0, Math.floor(min));
+    var d = Math.floor(t / 1440), h = Math.floor((t % 1440) / 60), m = t % 60;
+    if (d > 0) return d + 'd ' + h + 'h ' + m + 'min';
+    if (h > 0) return h + 'h ' + m + 'min';
+    return m + 'min';
+  }
+  function corDano(f) { return f < 0.10 ? '#3DDC84' : (f < 0.30 ? '#FFB020' : '#FF5252'); }
+
+  var DANO_DEMO = {
+    motor:       { pct: 0.031, reparo: 372 },
+    transmissao: { pct: 0.012, reparo: 96 },
+    cabine:      { pct: 0.000, reparo: 0 },
+    chassi:      { pct: 0.054, reparo: 378 },
+    rodas:       { pct: 0.089, reparo: 267 },
+    reparoTotal: 1113
+  };
+
+  function freteDemo() {
+    return {
+      carga: 'Peças de máquinas', pesoT: 21.3, carregada: true,
+      origemEmpresa: 'BCP', origemCidade: 'Salzburgo',
+      destinoEmpresa: 'Stokes', destinoCidade: 'Viena',
+      distTotalKm: 1287, distRodadaKm: 843, distRestanteKm: 444, progresso: 0.655,
+      prazoRestanteMin: 560, prazoVencido: false, tempoFreteMin: 655, tempoRotaMin: 402,
+      riscoAtraso: false,
+      bruto: 14390, danoCarga: 0.042, descontoDano: 604,
+      litrosDiesel: 132.5, precoDiesel: 1.6, custoDiesel: 212,
+      pedagiosTotal: 23, pedagiosQtd: 2,
+      lucro: 13551, lucroKm: 10.53, lucroHora: 1241.34, reparoTotal: 1113,
+      dano: {
+        motor: DANO_DEMO.motor, transmissao: DANO_DEMO.transmissao, cabine: DANO_DEMO.cabine,
+        chassi: DANO_DEMO.chassi, rodas: DANO_DEMO.rodas
+      }
+    };
+  }
+
+  // Modos demo:
+  //  ?demo=1 -> com frete ativo (nota ao vivo)
+  //  ?demo=2 -> sem frete e sem reboque (dano do caminhao continua visivel)
+  //  ?demo=3 -> sem frete, com reboque acoplado (linha da carga aparece)
+  //  ?demo=4 -> recibo final de um frete entregue
+  function demoData() {
+    var agora = Date.now();
+    var base = {
+      ts: agora, ativo: true, pausado: false,
+      velKmh: 87 + Math.round(Math.sin(agora / 3000) * 3),
+      rpm: 1420, marcha: '11', cruiseKmh: 90,
+      combustivel: 412, odometro: 128456.7,
+      consumoMedioKmL: 2.9, consumoInstKmL: 3.1,
+      frete: null, danoCaminhao: DANO_DEMO,
+      reboque: { acoplado: false, danoCarga: 0 },
+      recibo: null
+    };
+    if (DEMO === '1') {
+      base.frete = freteDemo();
+      base.reboque = { acoplado: true, danoCarga: 0.042 };
+    } else if (DEMO === '2') {
+      base.velKmh = 0; base.rpm = 0; base.marcha = 'N'; base.cruiseKmh = 0;
+      base.consumoInstKmL = null;
+    } else if (DEMO === '3') {
+      base.velKmh = 0; base.rpm = 0; base.marcha = 'N'; base.cruiseKmh = 0;
+      base.consumoInstKmL = null;
+      base.reboque = { acoplado: true, danoCarga: 0.018 };
+    } else if (DEMO === '4') {
+      base.velKmh = 0; base.rpm = 0; base.marcha = 'N'; base.cruiseKmh = 0;
+      base.consumoInstKmL = null;
+      base.reboque = { acoplado: true, danoCarga: 0.042 };
+      var r = freteDemo();
+      r.distRodadaKm = 1285; r.distRestanteKm = 0; r.progresso = 1;
+      r.prazoRestanteMin = null; r.tempoRotaMin = null;
+      r.status = 'ENTREGUE'; r.fimHora = '26/12 12:30';
+      base.recibo = r;
+    }
+    return base;
+  }
+
+  var PARTES = [
+    ['motor', 'Motor'], ['transmissao', 'Transmissão'], ['cabine', 'Cabine'],
+    ['chassi', 'Chassi'], ['rodas', 'Rodas']
+  ];
+
+  // Cartao de dano: o caminhao aparece SEMPRE (danoCaminhao vem em
+  // toda leitura). A linha da carga segue a regra: com frete, dano
+  // do frete; sem frete mas com reboque acoplado, dano da carga do
+  // reboque (a telemetria nao expoe "reboque proprio", entao
+  // reboque acoplado fora de frete = reboque dele na pratica).
+  function renderDano(d) {
+    var dc = d.danoCaminhao;
+    var html = '';
+    if (dc) {
+      for (var i = 0; i < PARTES.length; i++) {
+        var chave = PARTES[i][0], nome = PARTES[i][1];
+        var p = dc[chave] || { pct: 0, reparo: 0 };
+        var cor = corDano(p.pct);
+        html += '<div class="drow"><span class="nome">' + nome + '</span>' +
+                '<div class="bar"><div style="width:' + (p.pct * 100).toFixed(1) + '%; background:' + cor + '"></div></div>' +
+                '<span class="pct">' + pctTxt(p.pct) + '</span>' +
+                '<span class="rep">' + euro(p.reparo) + '</span></div>';
+      }
+    }
+    var f = d.frete;
+    if (f) {
+      var dcF = corDano(f.danoCarga);
+      html += '<div class="drow"><span class="nome">Carga</span>' +
+              '<div class="bar"><div style="width:' + (f.danoCarga * 100).toFixed(1) + '%; background:' + dcF + '"></div></div>' +
+              '<span class="pct">' + pctTxt(f.danoCarga) + '</span>' +
+              '<span class="rep">' + euro(f.descontoDano) + '</span></div>';
+    } else if (d.reboque && d.reboque.acoplado) {
+      var dcR = corDano(d.reboque.danoCarga);
+      html += '<div class="drow"><span class="nome">Carga (reboque)</span>' +
+              '<div class="bar"><div style="width:' + (d.reboque.danoCarga * 100).toFixed(1) + '%; background:' + dcR + '"></div></div>' +
+              '<span class="pct">' + pctTxt(d.reboque.danoCarga) + '</span>' +
+              '<span class="rep">—</span></div>';
+    }
+    $('dano-lista').innerHTML = html;
+    $('dano-total').innerHTML = dc
+      ? 'Se consertar o caminhão agora: <b>− ' + euro(dc.reparoTotal) + '</b> (estimativa, não descontada do lucro)'
+      : '';
+    $('dano-vazio').style.display = dc ? 'none' : '';
+  }
+
+  function render(d) {
+    var vivo = d && (Date.now() - d.ts <= 3000) && d.ativo;
+    $('espera').className = vivo ? '' : 'on';
+    if (!vivo) {
+      $('status').className = 'pill';
+      $('status-txt').textContent = 'AGUARDANDO';
+      return;
+    }
+    $('status').className = 'pill ' + (d.pausado ? 'pausa' : 'ok');
+    $('status-txt').textContent = d.pausado ? 'PAUSADO' : 'AO VIVO';
+
+    // velocidade
+    var frac = Math.max(0, Math.min(1, d.velKmh / VEL_MAX));
+    $('arco').style.strokeDashoffset = String(ARCO * (1 - frac));
+    $('arco').style.stroke = d.velKmh > 100 ? '#FF5252' : '#F2C230';
+    $('vel').textContent = Math.round(d.velKmh);
+    $('rpm').textContent = Math.round(d.rpm).toLocaleString('pt-BR');
+    var rfrac = Math.max(0, Math.min(1, d.rpm / RPM_MAX));
+    var rbar = $('rpm-bar');
+    rbar.style.width = (rfrac * 100) + '%';
+    rbar.style.background = d.rpm > 2100 ? '#FF5252' : (d.rpm > 1700 ? '#FFB020' : '#3DDC84');
+    $('marcha').textContent = d.marcha;
+    if (d.cruiseKmh > 0) { $('cruise').textContent = Math.round(d.cruiseKmh); $('cruise-u').textContent = ' km/h'; }
+    else { $('cruise').textContent = '—'; $('cruise-u').textContent = ''; }
+
+    // combustivel
+    $('fuel').textContent = Math.round(d.combustivel).toLocaleString('pt-BR');
+    $('fuel-bar').style.width = Math.max(0, Math.min(100, d.combustivel / TANQUE_MAX * 100)) + '%';
+    $('cons-medio').textContent = num(d.consumoMedioKmL, 1);
+    $('cons-inst').textContent = num(d.consumoInstKmL, 1);
+    $('odo').textContent = num(d.odometro, 1);
+
+    // dano: sempre, independente de frete
+    renderDano(d);
+
+    // nota ao vivo OU recibo final (mesmo documento)
+    var f = d.frete;
+    var r = (!f && d.recibo) ? d.recibo : null;
+    var nota = f || r;
+    $('nota-corpo').style.display = nota ? '' : 'none';
+    $('nota-vazia').style.display = nota ? 'none' : '';
+    $('doc-titulo').textContent = r ? 'RECIBO DO FRETE' : 'CONHECIMENTO DE FRETE';
+    var carimbo = $('carimbo');
+    if (r) {
+      carimbo.style.display = '';
+      carimbo.textContent = r.status || 'ENTREGUE';
+      carimbo.className = 'carimbo' + (r.status === 'ENTREGUE' ? '' : ' fim');
+      $('recibo-info').style.display = '';
+      $('recibo-info').textContent = 'Frete encerrado às ' + (r.fimHora || '') + ' • recibo salvo na pasta "recibos"';
+    } else {
+      carimbo.style.display = 'none';
+      $('recibo-info').style.display = 'none';
+    }
+    $('selo-busca').style.display = (f && !f.carregada) ? '' : 'none';
+
+    if (!nota) {
+      $('prog-pct').textContent = '—';
+      $('prog-bar').style.width = '0%';
+      $('km-rodado').textContent = '—';
+      $('km-restante').textContent = '—';
+      $('prazo').textContent = '—';
+      $('tempo-rota').textContent = '—';
+      $('badge-atraso').className = 'badge-atraso';
+      return;
+    }
+    $('carga').textContent = nota.carga || 'Carga';
+    $('peso').textContent = nota.pesoT > 0 ? '• ' + num(nota.pesoT, 1) + ' t' : '';
+    $('origem').textContent = (nota.origemEmpresa || '') + (nota.origemCidade ? ' · ' + nota.origemCidade : '');
+    $('destino').textContent = (nota.destinoEmpresa || '') + (nota.destinoCidade ? ' · ' + nota.destinoCidade : '');
+    $('doc-dist').textContent = Math.round(nota.distTotalKm).toLocaleString('pt-BR') + ' km' +
+      (r ? '' : ' • faltam ' + Math.round(nota.distRestanteKm).toLocaleString('pt-BR') + ' km');
+    $('bruto').textContent = euro(nota.bruto);
+    $('dano-pct').textContent = pctTxt(nota.danoCarga);
+    $('desconto').textContent = '− ' + euro(nota.descontoDano);
+    $('litros').textContent = num(nota.litrosDiesel, 1);
+    $('diesel').textContent = '− ' + euro(nota.custoDiesel);
+    if (nota.pedagiosQtd > 0) {
+      $('linha-pedagio').style.display = '';
+      $('pedagio-qtd').textContent = nota.pedagiosQtd;
+      $('pedagio-total').textContent = '− ' + euro(nota.pedagiosTotal);
+    } else {
+      $('linha-pedagio').style.display = 'none';
+    }
+    var lucro = $('lucro');
+    lucro.textContent = euro(nota.lucro);
+    lucro.className = 'lucro ' + (nota.lucro >= 0 ? 'pos' : 'neg');
+    $('lucro-km').textContent = euro2(nota.lucroKm);
+    $('lucro-hora').textContent = euro2(nota.lucroHora);
+    $('tempo-frete').textContent = duracao(nota.tempoFreteMin);
+
+    // progresso
+    $('prog-pct').textContent = Math.round(nota.progresso * 100) + '%';
+    $('prog-bar').style.width = (nota.progresso * 100) + '%';
+    $('km-rodado').textContent = Math.round(nota.distRodadaKm).toLocaleString('pt-BR') + ' km de ' + Math.round(nota.distTotalKm).toLocaleString('pt-BR') + ' km';
+    $('km-restante').textContent = Math.round(nota.distRestanteKm).toLocaleString('pt-BR') + ' km';
+    var prazoEl = $('prazo');
+    if (nota.prazoRestanteMin == null) { prazoEl.textContent = '—'; prazoEl.className = ''; }
+    else if (nota.prazoVencido) { prazoEl.textContent = 'VENCIDO há ' + duracao(-nota.prazoRestanteMin); prazoEl.className = 'vencido'; }
+    else { prazoEl.textContent = 'restam ' + duracao(nota.prazoRestanteMin); prazoEl.className = ''; }
+    $('tempo-rota').textContent = duracao(nota.tempoRotaMin);
+    $('badge-atraso').className = 'badge-atraso' + (nota.riscoAtraso ? ' on' : '');
+  }
+
+  function tick() {
+    if (DEMO) { render(demoData()); return; }
+    var s = document.createElement('script');
+    s.src = 'dados.js?nocache=' + Date.now();
+    s.onload = function () { render(window.DADOS || null); s.remove(); };
+    s.onerror = function () { render(null); s.remove(); };
+    document.head.appendChild(s);
+  }
+  tick();
+  setInterval(tick, 500);
+})();
+</script>
+</body>
+</html>

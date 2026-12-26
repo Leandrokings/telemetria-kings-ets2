@@ -1,0 +1,59 @@
+TELEMETRIA ETS2 - velocidade, quilometragem e NOTA DO FRETE ao vivo
+====================================================================
+
+1. Da dois cliques em "instalar.bat" (so precisa fazer uma vez).
+   Ele coloca o plugin dentro do Euro Truck Simulator 2 e cria
+   o atalho "Telemetria ETS2" na area de trabalho.
+
+2. Para usar:
+   - Abre o ETS2 e entra no caminhao.
+     (Vai aparecer um aviso de que o SDK foi ativado - e so dar OK.)
+   - Da dois cliques no atalho "Telemetria ETS2".
+   - A janelinha mostra velocidade, odometro, marcha, RPM,
+     combustivel e consumo, atualizando em tempo real.
+   - Para fechar: Ctrl + C ou fecha a janela.
+
+3. NOTA DO FRETE (novo):
+   Com um frete aceito, a janela mostra a "nota" do frete:
+   carga e peso, origem -> destino, distancia (planejada,
+   rodada e quanto falta), prazo restante, frete bruto,
+   desconto do dano na carga, custo do diesel do frete e o
+   LUCRO ESTIMADO, com lucro por km e por hora (relogio do
+   jogo). Os pedagios pagos durante o frete sao somados e
+   descontados do lucro (bruto - dano - diesel - pedagios).
+   Mostra tambem o dano do caminhao por parte com o reparo
+   estimado e avisa "RISCO DE ATRASO" quando o ritmo atual
+   nao entrega no prazo.
+   - Quando o frete termina, a nota final vira RECIBO: o
+     painel mostra o documento com carimbo de ENTREGUE e uma
+     copia em texto fica salva na pasta "recibos", ao lado do
+     script (historico dos fretes).
+   - O preco do diesel usado na conta (padrao 1,60/litro) e as
+     taxas de reparo podem ser ajustados no topo do arquivo
+     telemetria-ets2.ps1 (parte "AJUSTES").
+   - Se abrir a telemetria no meio de um frete, o diesel e a
+     distancia contam a partir da abertura.
+
+4. PAINEL VISUAL (novo):
+   O atalho "Painel Telemetria Kings" abre no navegador um painel
+   bonito (fundo escuro e dourado, numeros grandes) com
+   velocimetro, a NOTA DO FRETE, progresso da viagem e os danos
+   em cartoes. Ele le o arquivo dados.js que o script grava na
+   mesma pasta, entao o console da telemetria precisa estar
+   aberto junto. Da pra usar no segundo monitor ou como fonte de
+   navegador (arquivo local) no OBS, pra mostrar na live.
+   - A nota tem cara de documento (papel, "KINGS TRANSPORTES")
+     e no fim do frete vira o RECIBO com carimbo de ENTREGUE.
+   - O dano do caminhao aparece sempre, mesmo sem frete. O
+     dano da carga aparece com frete ativo ou com o reboque
+     acoplado (sem frete, reboque acoplado = reboque dele).
+   - O painel se ajusta a telas pequenas (celular, tablet e
+     janelas estreitas): os cartoes empilham e os numeros
+     diminuem sem cortar nada.
+
+Arquivos:
+- scs-telemetry.dll  -> plugin que le os dados do jogo (vai pra pasta do ETS2)
+- telemetria-ets2.ps1 -> o script que mostra os dados e grava o dados.js
+- telemetria-ets2.bat -> atalho que abre o script
+- painel-telemetria.html -> o painel visual (abre no navegador)
+- dados.js -> dados ao vivo pro painel (criado pelo script)
